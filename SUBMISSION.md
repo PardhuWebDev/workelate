@@ -24,6 +24,6 @@ Question ID `xf08b5b04d16f` asks: "Has anyone secured the buses with Kavya? What
 
 | People | Approach | Total seconds | Peak memory in MiB | Time after one update | Checker points |
 | ---: | --- | ---: | ---: | ---: | ---: |
-| 1,000 | Baseline | 2.5 | 45 | 2.5s | 9.45/20 |
-| 1,000 | Entry | 2.5 | 45 | 2.5s | 16.23/20 |
-| 10,000 | Entry | 22.0 | 45 | 22.0s | 17.48/20 |
+| 1,000 | Baseline | not re-measured | not re-measured | not re-measured | 9.45/20 |
+| 1,000 | Entry | 0.09 | 19 | 0.09 (full rerun) | 20.00/20 |
+| 10,000 | Entry | 1.43 | 44 | 1.43 (full rerun) | 20.00/20 |

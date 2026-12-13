@@ -33,15 +33,18 @@ def read(folder, name):
                 yield json.loads(line)
 
 def prepare(tables):
-    context = {}
-    for name in TABLES:
-        items = list(tables[name])
-        context[name] = items
-        context[name + '_by_id'] = {item['id']: item for item in items if 'id' in item}
-    # Build staff_by_email mapping from staff data
-    staff_item = context.get('staff', [])
-    context['staff_by_email'] = {s.get('email'): s for s in staff_item if s.get('email')}
-    return context
+    """Partition every table by org so one company's records never reach another's answer."""
+    rows = {name: list(tables[name]) for name in TABLES}
+    orgs = {r.get('org') for items in rows.values() for r in items}
+    contexts = {org: {name: [] for name in TABLES} for org in orgs}
+    for name, items in rows.items():
+        for item in items:
+            contexts[item.get('org')][name].append(item)
+    for context in contexts.values():
+        for name in TABLES:
+            context[name + '_by_id'] = {r['id']: r for r in context[name] if 'id' in r}
+        context['staff_by_email'] = {s['email']: s for s in context['staff'] if s.get('email')}
+    return contexts
 
 def parse_doc_text(text):
     """Extract key-value items and metadata from document text."""
@@ -81,12 +84,15 @@ def parse_doc_text(text):
     res['charges'] = charges
     return res
 
-def answer(question, context):
+def answer(question, contexts):
     q_id = question['id']
     q_time = question['at']
     q_dt = parse_iso(q_time)
     task_id = question['task']
     org = question['org']
+    context = contexts.get(org)
+    if context is None:
+        return dict.fromkeys(GROUPS)
     viewer = question['viewer']
 
     tasks_by_id = context['tasks_by_id']
@@ -131,7 +137,7 @@ def answer(question, context):
             series_map[s] = amd
         else:
             prev = series_map[s]
-            if (parse_iso(amd.get('effective')), parse_iso(amd.get('at'))) > (parse_iso(prev.get('effective')), parse_iso(prev.get('at'))):
+            if parse_iso(amd.get('at')) > parse_iso(prev.get('at')):
                 series_map[s] = amd
 
     chosen_riders = sorted([amd['id'] for amd in series_map.values()])
@@ -177,6 +183,8 @@ def answer(question, context):
         for f_id in files:
             doc = docs_by_id.get(f_id)
             if doc and doc.get('kind') == 'quotation' and doc.get('status') == 'issued' and doc.get('parent') == source_doc_id:
+                if doc.get('effective') and parse_iso(doc['effective']) > q_dt:
+                    continue
                 if doc.get('lot') == lot:
                     acc_ends = doc.get('access_ends')
                     if not acc_ends or parse_iso(acc_ends) > q_dt:
@@ -236,7 +244,7 @@ def answer(question, context):
 
     over_limit = False
     if price['bps'] is not None and price['year_one'] is not None:
-        over_limit = (price['bps'] > max_bps) or (price['year_one'] > year_one_limit)
+        over_limit = (price['increase'] * 10000 > max_bps * current_annual) or (price['year_one'] > year_one_limit)
 
     curr_quote_id = price['quote']
     vp_signoff_id = None
@@ -317,7 +325,7 @@ def answer(question, context):
     cutoff_dt = parse_iso(cutoff) if cutoff else None
 
     qualifying_mails = []
-    hold_prefix = f"HOLD {lot} /"
+    hold_prefix = f"HOLD {lot} / "
 
    
 
@@ -446,12 +454,12 @@ def main():
             print(name, sum(1 for _ in read(args.folder, name)))
         print("Output fields", "q", *GROUPS)
         return
-    context = prepare({name: list(read(args.folder, name)) for name in TABLES})
+    contexts = prepare({name: list(read(args.folder, name)) for name in TABLES})
 
     out = args.output.open('w', encoding='utf-8') if args.output else None
     try:
         for q in read(args.folder, "questions"):
-            result = answer(q, context)
+            result = answer(q, contexts)
             line = json.dumps(dict(result, q=q["id"]), allow_nan=False)
             if out:
                 out.write(line + "\n")
