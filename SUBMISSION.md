@@ -18,7 +18,17 @@
 
 Question ID `xf08b5b04d16f` asks: "Has anyone secured the buses with Kavya? What changed, and what should we do now?"
 - **Answer**: Evaluated via agreement schedules, rider amendments, pricing quotations from valid supplier emails (`kavya.rao@solway.example`), approval limit thresholds, and follow-up state machine logic.
-- **Rejected record**: Superseded draft quotation `x7456b81336c3` and bounced emails because they were either drafts, unissued, or failed delivery checks before the question timestamp.
+- **Rejected record**: quotation `x7456b81336c3` (titled "FINAL r7"). It is still a draft and is not effective until 15:48, after the 15:20 question.
+
+## Demo
+
+```bash
+python demo.py data/1000/renewal x29e267e6f08b
+```
+
+## Duplicate events
+
+`python test_duplicates.py` loads every record twice and compares every answer on both sizes (121 and 1,201 questions). None change. Answers are read-only, so replaying a request cannot create a second reminder.
 
 ## Performance
 
